@@ -3,7 +3,8 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="game-version" content="3">
+<meta name="game-version" content="4">
+<meta name="live-config" content='{"color":"#22c55e","background":"#181b20","radius":18,"speed":290}'>
 <title>Ball Game</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#181b20}canvas{display:block;width:100%;height:100%}#hint{position:absolute;top:16px;left:16px;color:#a5a9b0;font:14px system-ui;pointer-events:none}
@@ -13,7 +14,8 @@
 <script>
 'use strict';
 const canvas=document.querySelector('#game'), ctx=canvas.getContext('2d');
-const keys=new Set(), radius=18, speed=290;
+const keys=new Set();
+let {color,background,radius,speed}=JSON.parse(document.querySelector('meta[name="live-config"]').content);
 let w,h,x,y,last=performance.now();
 function resize(){
   w=innerWidth;h=innerHeight;const dpr=devicePixelRatio||1;
@@ -33,7 +35,7 @@ function frame(t){
   const len=Math.hypot(dx,dy);if(len){x+=dx/len*speed*dt;y+=dy/len*speed*dt;}
   x=w<radius*2?w/2:Math.max(radius,Math.min(w-radius,x));
   y=h<radius*2?h/2:Math.max(radius,Math.min(h-radius,y));
-  ctx.clearRect(0,0,w,h);ctx.fillStyle='#22c55e';ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
+  ctx.clearRect(0,0,w,h);ctx.fillStyle=color;ctx.beginPath();ctx.arc(x,y,radius,0,Math.PI*2);ctx.fill();
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
@@ -54,5 +56,25 @@ async function checkUpdate(){
   }catch{}finally{checking=false;}
 }
 setInterval(checkUpdate,5000);
+let liveVersion=Number(current), liveBusy=false;
+async function checkLive(){
+ if(liveBusy||document.hidden)return;
+ liveBusy=true;
+ try{
+ const res=await fetch('https://raw.githubusercontent.com/gymsas50-lgtm/ball-game/main/index.html?live='+Date.now(),{cache:'no-store'});
+ if(!res.ok)return;
+ const doc=new DOMParser().parseFromString(await res.text(),'text/html');
+ const version=Number(doc.querySelector('meta[name="game-version"]')?.content);
+ if(!Number.isFinite(version)||version<=liveVersion)return;
+ const cfg=JSON.parse(doc.querySelector('meta[name="live-config"]').content);
+ if(!/^#[0-9a-f]{6}$/i.test(cfg.color)||!/^#[0-9a-f]{6}$/i.test(cfg.background)||!Number.isFinite(cfg.radius)||cfg.radius<1||cfg.radius>200||!Number.isFinite(cfg.speed)||cfg.speed<0||cfg.speed>3000)return;
+ ({color,background,radius,speed}=cfg);
+ document.body.style.background=background;
+ document.documentElement.style.background=background;
+ liveVersion=version;
+ }catch{}finally{liveBusy=false;}
+}
+setInterval(checkLive,3000);
+checkLive();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkUpdate();else keys.clear()});
 </script></body></html>
